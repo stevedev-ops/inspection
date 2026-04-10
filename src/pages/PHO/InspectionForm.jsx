@@ -51,6 +51,7 @@ export default function InspectionForm({ profile, initialData, onComplete }) {
 
   const [clients, setClients] = useState([]);
   const [search, setSearch] = useState('');
+  const [searchError, setSearchError] = useState('');
 
   // Hydrate from initialData (Resume Draft)
   useEffect(() => {
@@ -94,11 +95,19 @@ export default function InspectionForm({ profile, initialData, onComplete }) {
   useEffect(() => {
     if (search.length < 3) {
       setClients([]);
+      setSearchError('');
       return;
     }
     const delay = setTimeout(async () => {
-       const data = await apiFetch(`/inspections/businesses/?search=${search}&limit=5`).then(res => res.results || res);
-       setClients(data || []);
+      try {
+        setSearchError('');
+        const res = await apiFetch(`/inspections/businesses/?search=${encodeURIComponent(search)}&limit=5`);
+        const data = res.results || res;
+        setClients(Array.isArray(data) ? data : []);
+      } catch (err) {
+        setClients([]);
+        setSearchError('Could not reach server. Please wait a moment and try again.');
+      }
     }, 300);
     return () => clearTimeout(delay);
   }, [search]);
@@ -322,18 +331,21 @@ export default function InspectionForm({ profile, initialData, onComplete }) {
        {step === 1 && (
          <div className="space-y-4 fade-in">
            <h3 className="text-lg font-bold">1. Select Target Business</h3>
-           <input 
-             type="text" 
+           <input
+             type="text"
              value={search}
              onChange={e => setSearch(e.target.value)}
              className="w-full bg-slate-900 border border-slate-600 rounded-lg p-4 text-white focus:ring-2 focus:ring-emerald-500"
-             placeholder="Search by Permit # or Name..."
+             placeholder="Search by Permit # or Business Name (min. 3 chars)..."
            />
+           {searchError && (
+             <p className="text-xs text-red-400 mt-1">{searchError}</p>
+           )}
            {clients.length > 0 && (
              <div className="bg-slate-900 border border-slate-600 rounded-lg overflow-hidden">
                {clients.map(c => (
-                 <div 
-                   key={c.id} 
+                 <div
+                   key={c.id}
                    onClick={() => selectClient(c)}
                    className="p-4 border-b border-slate-700 hover:bg-slate-800 cursor-pointer"
                  >
@@ -342,6 +354,9 @@ export default function InspectionForm({ profile, initialData, onComplete }) {
                  </div>
                ))}
              </div>
+           )}
+           {search.length >= 3 && clients.length === 0 && !searchError && (
+             <p className="text-xs text-slate-500 mt-1">No businesses found in your subcounty matching "{search}".</p>
            )}
          </div>
        )}
